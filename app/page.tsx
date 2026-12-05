@@ -2,7 +2,6 @@ import { V3Home } from "./_versions/v3/home";
 import { personJsonLd } from "./content";
 import { VersionSwitcher } from "./version-switcher";
 
-// The homepage always shows the newest version (see versions.ts).
 export default function Page() {
   return (
     <>

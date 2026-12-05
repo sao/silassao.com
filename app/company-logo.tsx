@@ -1,5 +1,3 @@
-// Company marks in brand colors. Supabase, IBM, DataStax and New Relic from Simple Icons;
-// Moovel and Cloudability marks taken from their official artwork.
 const logos: Record<string, { colors: string[]; viewBox: string; paths: string[]; scale?: number }> = {
   Supabase: {
     colors: ["#3ECF8E"],

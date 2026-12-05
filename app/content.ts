@@ -1,7 +1,3 @@
-// The site's words, in one place. The homepage, /llms.txt, and the structured
-// data search engines read are all built from this, so an edit here shows up
-// everywhere. (README.md is still kept in sync by hand.)
-
 export const site = {
   url: "https://silassao.com",
   name: "Silas Sao",
@@ -9,7 +5,6 @@ export const site = {
   description: "Head of design at Supabase.",
 };
 
-// A paragraph is a run of plain text and links.
 export type Segment = string | { text: string; href: string };
 export type Paragraph = Segment[];
 
@@ -54,16 +49,13 @@ export const socials = [
   { label: "X", href: "https://x.com/silassao" },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/silassao/" },
   { label: "Instagram", href: "https://www.instagram.com/silassao/" },
-  { label: "Substack", href: "http://userinference.substack.com/" },
+  { label: "Substack", href: "https://userinference.substack.com/" },
 ];
-
-// --- Machine-readable versions ---------------------------------------------
 
 function paragraphToMarkdown(p: Paragraph) {
   return p.map((s) => (typeof s === "string" ? s : `[${s.text}](${s.href})`)).join("");
 }
 
-// /llms.txt: the whole site as markdown, for agents and LLMs (llmstxt.org).
 export function llmsTxt() {
   return [
     `# ${site.name}`,
@@ -76,7 +68,6 @@ export function llmsTxt() {
   ].join("\n\n") + "\n";
 }
 
-// schema.org Person, embedded on the homepage for search engines and agents.
 export function personJsonLd() {
   const current = work[0];
   return {

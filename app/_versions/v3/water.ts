@@ -1,17 +1,11 @@
 import { cancelFrame, frame } from "motion";
-import type { Light } from "./ball";
+import type { Light } from "./overlay";
 
-// The v2 dithered water. While the page is open it behaves exactly like v2: a
-// flashlight follows the pointer and the rest stays dark. Once the ball forms,
-// the light moves over to the ball: brighter the faster it moves, leaving a
-// wake of ripples that bend the light lines. It sits behind the page content;
-// the ball's black layer sits in front of it.
-
-const PIXEL = 2; // CSS pixels per dither cell
-
-const MAX_DROPS = 32; // wake points kept alive at once
-const DROP_SPACING = 48; // CSS px the ball travels between wake points
-const DROP_LIFE = 3.2; // seconds a wake point lasts
+const PIXEL = 2;
+const MAX_DROPS = 32;
+const DROP_SPACING = 48;
+const DROP_LIFE = 3.2;
+const SPOT_LIGHT_MAX = 290;
 
 const VERT = `
 attribute vec2 aPos;
@@ -22,17 +16,17 @@ const FRAG = `
 precision highp float;
 #define MAX_DROPS ${MAX_DROPS}
 
-uniform float uTime;     // seconds
-uniform vec2 uLight;     // light position in cells, origin bottom-left
-uniform float uPower;    // 0..1, how brightly the light shines
-uniform float uRadius;   // light radius in cells
-uniform float uFalloff;  // how quickly the light fades toward its radius
+uniform float uTime;
+uniform vec2 uLight;
+uniform float uPower;
+uniform float uRadius;
+uniform float uFalloff;
 uniform vec3 uDark;
 uniform vec3 uLit;
-uniform vec4 uText;      // text column rect in cells: x0, y0, x1, y1
-uniform float uPixel;    // CSS pixels per cell
-uniform float uClock;    // seconds, real time (drives the wake)
-uniform vec4 uDrops[MAX_DROPS]; // wake points: x, y (CSS px, origin bottom-left), birth time, strength
+uniform vec4 uText;
+uniform float uPixel;
+uniform float uClock;
+uniform vec4 uDrops[MAX_DROPS];
 
 // 3D simplex noise (Ashima Arts / Stefan Gustavson, MIT).
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -82,9 +76,6 @@ float snoise(vec3 v) {
   return 42.0 * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
 }
 
-// Water caustics from noise, so the pattern never repeats. Two layers of
-// ridged noise (bright where the noise crosses zero) overlap into a net of
-// light lines; a slow, large warp bends both so they drift like moving water.
 float water(vec2 p, float t) {
   vec2 warp = vec2(
     snoise(vec3(p * 0.45, t * 0.6)),
@@ -97,13 +88,10 @@ float water(vec2 p, float t) {
   return clamp(pow(r1, 7.0) * 0.8 + pow(r2, 12.0) * 0.25, 0.0, 1.0);
 }
 
-// 8x8 Bayer threshold in [0, 1).
 float bayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
 float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }
 
-// The wake: each point the glow passes over sends out a soft ring that
-// spreads and fades. Returns surface height; grad gets its slope.
 float wake(vec2 pos, out vec2 grad) {
   float h = 0.0;
   grad = vec2(0.0);
@@ -113,11 +101,9 @@ float wake(vec2 pos, out vec2 grad) {
     float age = uClock - drop.z;
     vec2 v = pos - drop.xy;
     float dist = length(v) + 0.001;
-    float x = dist - age * 190.0;            // ring travels outward at 190px/s
-    float env = exp(-x * x / 8100.0)         // ring about 90px wide
-              * exp(-age * 1.1)              // fades over ~2.5s
-              * drop.w;
-    float k = 6.28318 / 110.0;               // 110px between crests
+    float x = dist - age * 190.0;
+    float env = exp(-x * x / 8100.0) * exp(-age * 1.1) * drop.w;
+    float k = 6.28318 / 110.0;
     h += sin(x * k) * env;
     grad += cos(x * k) * k * env * (v / dist);
   }
@@ -128,36 +114,27 @@ void main() {
   vec2 cell = gl_FragCoord.xy;
   vec2 pos = cell * uPixel;
 
-  // The glow presses the surface: the wake bends the light lines, the way
-  // ripples refract the pattern on a pool floor.
   vec2 grad;
   float h = wake(pos, grad);
   pos -= grad * 180.0;
 
-  float scale = 1.0 / 460.0; // ripple size in CSS px: larger divisor, bigger ripples
-  vec2 uv = pos * scale;
-
+  vec2 uv = pos * (1.0 / 460.0);
   float w = water(uv, uTime * 0.18);
 
-  // A soft spot: the v2 pointer flashlight, or the ball (softer falloff, so it
-  // fills the ball out to its edge).
   float d = length(cell - uLight) / uRadius;
   float light = exp(-d * d * uFalloff) * uPower;
 
-  // Keep the light low behind the text column so the copy stays readable.
   vec2 outside = max(max(uText.xy - cell, cell - uText.zw), 0.0);
   float edge = length(outside) * uPixel;
   float textMask = mix(0.55, 1.0, smoothstep(0.0, 64.0, edge));
   light *= textMask;
 
-  // Faint ripples stay visible in the dark; the light brings them up.
   float ambient = 0.075;
   float lum = w * (ambient + light * 1.25) + light * 0.06;
-  // Ripple crests catch a little of the light.
   lum += max(h, 0.0) * 0.06 * (0.25 + light) * textMask;
   lum = clamp(lum - 0.025, 0.0, 1.0);
 
-  // Offset the threshold so near-black stays empty instead of an even dot grid.
+  // Offset threshold so near-black stays empty instead of an even dot grid.
   float on = lum > bayer8(cell) + 1.5 / 64.0 ? 1.0 : 0.0;
   gl_FragColor = vec4(mix(uDark, uLit, on), 1.0);
 }
@@ -182,13 +159,16 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false });
   if (!gl) return () => {};
 
+  const vert = compile(gl, gl.VERTEX_SHADER, VERT);
+  const frag = compile(gl, gl.FRAGMENT_SHADER, FRAG);
   const prog = gl.createProgram()!;
-  gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
-  gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+  gl.attachShader(prog, vert);
+  gl.attachShader(prog, frag);
   gl.linkProgram(prog);
   gl.useProgram(prog);
 
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   const aPos = gl.getAttribLocation(prog, "aPos");
   gl.enableVertexAttribArray(aPos);
@@ -208,22 +188,40 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
   gl.uniform1f(u("uPixel"), PIXEL);
 
   const text = document.querySelector("main");
+  const padding = { left: 0, right: 0, top: 0, bottom: 0 };
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const drops = new Float32Array(MAX_DROPS * 4);
   let nextDrop = 0;
   let lastDrop: { x: number; y: number } | null = null;
-  let ballPower = 0;
+  let spotPower = 0;
+  let onSpot = 0;
 
-  // The v2 pointer flashlight, used while the page is open.
   const pointer = { x: window.innerWidth * 0.72, y: window.innerHeight * 0.42, seen: false };
   const flash = { x: pointer.x, y: pointer.y };
-  let flashSpeed = 0; // smoothed CSS px per second
+  let flashSpeed = 0;
   let flashPower = 0;
   let last = { x: pointer.x, y: pointer.y, t: performance.now() };
 
-  // The glow stays off until the pointer first moves, then appears right
-  // under it with no drift and no speed spike.
+  function updateTextRect() {
+    if (!text) return;
+    const r = text.getBoundingClientRect();
+    const x0 = r.left + padding.left;
+    const x1 = r.right - padding.right;
+    const y0 = window.innerHeight - (r.bottom - padding.bottom);
+    const y1 = window.innerHeight - (r.top + padding.top);
+    gl!.uniform4f(uText, x0 / PIXEL, y0 / PIXEL, x1 / PIXEL, y1 / PIXEL);
+  }
+
+  function measurePadding() {
+    if (!text) return;
+    const cs = getComputedStyle(text);
+    padding.left = parseFloat(cs.paddingLeft);
+    padding.right = parseFloat(cs.paddingRight);
+    padding.top = parseFloat(cs.paddingTop);
+    padding.bottom = parseFloat(cs.paddingBottom);
+  }
+
   function onMove(e: PointerEvent) {
     const now = performance.now();
     if (!pointer.seen) {
@@ -239,25 +237,24 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
     pointer.y = e.clientY;
     pointer.seen = true;
   }
+
   function onLeave() {
     pointer.seen = false;
   }
-  window.addEventListener("pointermove", onMove, { passive: true });
-  document.documentElement.addEventListener("pointerleave", onLeave);
-
-  // Widest the ball's light may reach, in CSS px (the flashlight's widest).
-  const BALL_LIGHT_MAX = 290;
-
-  // 0: lit by the pointer flashlight (page open). 1: lit by the ball.
-  let onBall = 0;
 
   function resize() {
     canvas.width = Math.ceil(window.innerWidth / PIXEL);
     canvas.height = Math.ceil(window.innerHeight / PIXEL);
     gl!.viewport(0, 0, canvas.width, canvas.height);
+    measurePadding();
+    updateTextRect();
   }
+
   resize();
+  window.addEventListener("pointermove", onMove, { passive: true });
+  document.documentElement.addEventListener("pointerleave", onLeave);
   window.addEventListener("resize", resize);
+  window.addEventListener("scroll", updateTextRect, { passive: true });
 
   const start = performance.now();
   let prev = start;
@@ -268,10 +265,8 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
     prev = now;
     const clock = (now - start) / 1000;
     const h = window.innerHeight;
-    const ball = getLight();
+    const spot = getLight();
 
-    // The pointer flashlight, exactly as on v2: trails the pointer a little,
-    // brightens and widens with speed, fades when the pointer rests.
     const follow = 1 - Math.exp(-dt * 14);
     flash.x += (pointer.x - flash.x) * follow;
     flash.y += (pointer.y - flash.y) * follow;
@@ -281,27 +276,21 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
     flashPower += (flashTarget - flashPower) * (1 - Math.exp(-dt * flashRate));
     const flashRadius = 170 + Math.min(flashSpeed / 1800, 1) * 120;
 
-    // The ball's light: brighter the faster it moves; brighten fast, fade slow.
-    const ballTarget = 0.55 + Math.min(ball.speed / 1800, 1) * 0.45;
-    const ballRate = ballTarget > ballPower ? 10 : 2.5;
-    ballPower += (ballTarget - ballPower) * (1 - Math.exp(-dt * ballRate));
+    const spotTarget = 0.55 + Math.min(spot.speed / 1800, 1) * 0.45;
+    const spotRate = spotTarget > spotPower ? 10 : 2.5;
+    spotPower += (spotTarget - spotPower) * (1 - Math.exp(-dt * spotRate));
 
-    // Hand the light between the two smoothly.
-    onBall += ((ball.open ? 0 : 1) - onBall) * (1 - Math.exp(-dt * 8));
-    const lightX = lerp(flash.x, ball.x, onBall);
-    const lightY = lerp(flash.y, ball.y, onBall);
-    // The ball's light never grows past the flashlight's widest. While the
-    // ball forms it shrinks from screen-covering size, and an uncapped light
-    // would flood the whole page for that moment.
-    const ballRadius = Math.min(Math.max(ball.radius, 1), BALL_LIGHT_MAX);
-    const lightRadius = lerp(flashRadius, ballRadius, onBall);
-    const lightPower = lerp(flashPower, ballPower, onBall);
-    const falloff = lerp(3.0, 1.2, onBall);
+    onSpot += ((spot.open ? 0 : 1) - onSpot) * (1 - Math.exp(-dt * 8));
+    const lightX = lerp(flash.x, spot.x, onSpot);
+    const lightY = lerp(flash.y, spot.y, onSpot);
+    // Cap radius while forming so the screen-sized closing hole doesn't flood the page.
+    const spotRadius = Math.min(Math.max(spot.radius, 1), SPOT_LIGHT_MAX);
+    const lightRadius = lerp(flashRadius, spotRadius, onSpot);
+    const lightPower = lerp(flashPower, spotPower, onSpot);
+    const falloff = lerp(3.0, 1.2, onSpot);
 
-    // Leave a wake: a ripple source every few pixels the light travels,
-    // stronger the faster it moves. Nothing is dropped while it rests.
-    const source = onBall > 0.5
-      ? { x: ball.x, y: ball.y, speed: ball.speed, active: ball.speed > 1 }
+    const source = onSpot > 0.5
+      ? { x: spot.x, y: spot.y, speed: spot.speed, active: spot.speed > 1 }
       : { x: flash.x, y: flash.y, speed: flashSpeed, active: pointer.seen };
     if (!reduce && source.active) {
       const gap = lastDrop ? Math.hypot(source.x - lastDrop.x, source.y - lastDrop.y) : Infinity;
@@ -329,16 +318,6 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
     gl!.uniform1f(uPower, lightPower);
     gl!.uniform1f(uRadius, lightRadius / PIXEL);
     gl!.uniform1f(uFalloff, falloff);
-    if (text) {
-      // Content box of the column, tracked every frame so it follows scrolling.
-      const r = text.getBoundingClientRect();
-      const cs = getComputedStyle(text);
-      const x0 = r.left + parseFloat(cs.paddingLeft);
-      const x1 = r.right - parseFloat(cs.paddingRight);
-      const y0 = h - (r.bottom - parseFloat(cs.paddingBottom));
-      const y1 = h - (r.top + parseFloat(cs.paddingTop));
-      gl!.uniform4f(uText, x0 / PIXEL, y0 / PIXEL, x1 / PIXEL, y1 / PIXEL);
-    }
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
   frame.render(render, true);
@@ -346,8 +325,13 @@ export function startWater(canvas: HTMLCanvasElement, getLight: () => Light) {
   return () => {
     cancelFrame(render);
     window.removeEventListener("resize", resize);
+    window.removeEventListener("scroll", updateTextRect);
     window.removeEventListener("pointermove", onMove);
     document.documentElement.removeEventListener("pointerleave", onLeave);
+    gl.deleteBuffer(buf);
+    gl.deleteProgram(prog);
+    gl.deleteShader(vert);
+    gl.deleteShader(frag);
   };
 }
 

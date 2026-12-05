@@ -21,7 +21,7 @@ const socials = [
   { label: "X", href: "https://x.com/silassao" },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/silassao/" },
   { label: "Instagram", href: "https://www.instagram.com/silassao/" },
-  { label: "Substack", href: "http://userinference.substack.com/" },
+  { label: "Substack", href: "https://userinference.substack.com/" },
 ];
 
 const link =

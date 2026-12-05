@@ -28,7 +28,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export function V3Home() {
   return (
-    <div data-version="3" className="min-h-screen bg-[#080808] text-content">
+    <div data-surface="dark" className="min-h-screen bg-[#080808] text-content">
       <Spotlight />
       <main className="relative max-w-[528px] p-6 sm:max-w-[576px] sm:p-12 md:max-w-[608px] md:p-16">
         <Image src="/logo.svg" alt="Silas Sao" width={120} height={40} className="mb-10 h-10 w-auto" />
