@@ -83,8 +83,8 @@ const MAX_FRAME_DT = 1 / 30;
 const TAP_MAX_MS = 250;
 const TAP_MAX_MOVE = 10;
 
-// A ball placed by a press sits still under the pointer this long, then
-// starts drifting on its own: a hint that it can move.
+// A ball placed by a press, or tapped while drifting, sits still this long,
+// then drifts on its own: a hint that it can move.
 const PLACED_PAUSE_MS = 200;
 
 // A touch on the open page that starts moving mostly vertically within this
@@ -117,6 +117,7 @@ type Grab = {
   downY: number;
   moved: boolean;
   wasStopped: boolean;
+  heading: number; // direction it was drifting when pressed (radians)
   fromOpenPage: boolean; // started on the open page (not on the black layer)
   decided: boolean; // for touches on the open page: press or scroll?
 };
@@ -159,7 +160,8 @@ export function startBall(canvas: HTMLCanvasElement) {
     releaseVx: 0,
     releaseVy: 0,
     releaseLoose: false, // let go mid-form with a drag: drift off when formed
-    wakeAt: 0, // when a placed ball starts drifting (performance.now ms); 0 = never
+    wakeAt: 0, // when a paused ball starts drifting (performance.now ms); 0 = never
+    wakeHeading: null as number | null, // direction to resume in; null = any
   };
 
   // ---------- Motion springs on ball properties ----------
@@ -266,8 +268,7 @@ export function startBall(canvas: HTMLCanvasElement) {
   // visibly moves) and spring it closed down to a ball.
   function formAround(p: Point) {
     stopAnim("r", "x", "y");
-    ball.x = p.x;
-    ball.y = p.y;
+    Object.assign(ball, boundCenter(p.x, p.y, ball.baseR));
     ball.r = Math.max(ball.r, coverRadius());
     ball.vx = 0;
     ball.vy = 0;
@@ -363,6 +364,7 @@ export function startBall(canvas: HTMLCanvasElement) {
     }
     stopAnim("x", "y");
     ball.wakeAt = 0; // any press cancels a pending wake-up
+    ball.wakeHeading = null;
     ball.grabbed = true;
     const now = performance.now();
     grab = {
@@ -380,6 +382,7 @@ export function startBall(canvas: HTMLCanvasElement) {
       downY: p.y,
       moved: false,
       wasStopped: ball.stopped,
+      heading: Math.atan2(ball.vy, ball.vx),
       fromOpenPage,
       decided: event.pointerType !== "touch" || !fromOpenPage,
     };
@@ -464,9 +467,10 @@ export function startBall(canvas: HTMLCanvasElement) {
     ball.grabbed = false;
     springTo("scale", 1, SQUEEZE.release);
 
-    // A press that formed the ball and never moved places it: it stays put
-    // under the pointer, however long the press was held.
-    const placed = grab.fromOpenPage && !grab.moved;
+    // The press that formed the ball only ever places it: it lands under the
+    // pointer wherever that is let go, however the pointer moved, and never
+    // gets thrown. Throwing takes a fresh press on the formed ball.
+    const placed = grab.fromOpenPage;
 
     if (ball.forming) {
       // Let go before it finished closing: finishForming stops it in place,
@@ -480,8 +484,9 @@ export function startBall(canvas: HTMLCanvasElement) {
       ball.vx = 0;
       ball.vy = 0;
     } else if (isTap) {
-      // A tap on a link inside the ball follows it; otherwise a tap toggles
-      // between stopped and drifting.
+      // A tap on a link inside the ball follows it. Otherwise a tap on a
+      // drifting ball pauses it briefly, then it carries on the way it was
+      // going; a tap on a still ball sets it drifting.
       const link = !grab.fromOpenPage
         ? pageElementAt(event.clientX, event.clientY)?.closest("a")
         : null;
@@ -489,9 +494,13 @@ export function startBall(canvas: HTMLCanvasElement) {
         ball.stopped = grab.wasStopped;
         link.click();
       } else {
-        ball.stopped = !grab.wasStopped;
         ball.vx = 0;
         ball.vy = 0;
+        ball.stopped = !grab.wasStopped;
+        if (ball.stopped) {
+          ball.wakeAt = performance.now() + PLACED_PAUSE_MS;
+          ball.wakeHeading = grab.heading;
+        }
       }
     } else {
       ball.stopped = false; // a drag: it keeps its velocity (a throw)
@@ -704,11 +713,13 @@ export function startBall(canvas: HTMLCanvasElement) {
 
   function step(dt: number) {
     if (ball.forming) {
-      // Closing in: stay centred on the finger, sliding inward as it shrinks
-      // so it ends up fully on screen.
+      // Closing in: stay centred on the pointer the whole way. It is kept on
+      // screen for the size it is closing to, never its current size: bounding
+      // the huge hole would drag it toward the middle of the page mid-close.
+      // Let go early, it closes where it was placed.
       ball.vx = 0;
       ball.vy = 0;
-      if (grab) Object.assign(ball, boundCenter(grab.x, grab.y, ball.r));
+      if (grab) Object.assign(ball, boundCenter(grab.x, grab.y, ball.baseR));
       return;
     }
     const feel = feelFor(ball.r, ball.baseR);
@@ -723,6 +734,12 @@ export function startBall(canvas: HTMLCanvasElement) {
       if (ball.stopped) {
         ball.stopped = false;
         ball.wakeAt = 0;
+        if (ball.wakeHeading !== null) {
+          // A nudge the way it was going; it eases back up to cruise from there.
+          ball.vx = Math.cos(ball.wakeHeading);
+          ball.vy = Math.sin(ball.wakeHeading);
+          ball.wakeHeading = null;
+        }
       }
       applyFloat(dt, feel);
     }
