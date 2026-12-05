@@ -10,6 +10,7 @@ export type Version = {
 };
 
 export const versions: Version[] = [
+  { id: "3", name: "spotlight", date: "dec 2026" },
   { id: "2", name: "smoke", date: "nov 2026" },
   { id: "1", name: "init", date: "oct 2026" },
 ];

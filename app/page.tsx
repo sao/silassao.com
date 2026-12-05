@@ -1,4 +1,4 @@
-import { V2Home } from "./_versions/v2/home";
+import { V3Home } from "./_versions/v3/home";
 import { personJsonLd } from "./content";
 import { VersionSwitcher } from "./version-switcher";
 
@@ -13,8 +13,8 @@ export default function Page() {
           __html: JSON.stringify(personJsonLd()).replace(/</g, "\\u003c"),
         }}
       />
-      <V2Home />
-      <VersionSwitcher current="2" />
+      <V3Home />
+      <VersionSwitcher current="3" />
     </>
   );
 }

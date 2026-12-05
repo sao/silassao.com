@@ -33,8 +33,9 @@ body {
   color: #000000;
 }
 
-/* v2 "smoke" sits on a darker page. */
-body:has([data-version="2"]) {
+/* v2 "smoke" and v3 "spotlight" sit on a darker page. */
+body:has([data-version="2"]),
+body:has([data-version="3"]) {
   background: #080808;
 }
 
