@@ -18,13 +18,9 @@ type Role = {
   href: string;
 };
 
-const CIRCLE = 36; // logo circle diameter
-const INSET = 12; // row's horizontal padding, where the circle sits
+const CIRCLE = 36;
+const INSET = 12;
 
-// One fill is shared by the whole list. It spills out of the logo circle of the
-// row you enter, slides between rows as you move (leading edge first, trailing
-// edge catching up, so it stretches like liquid), and drains back into the
-// circle of the last row when you leave.
 export function WorkList({ roles }: { roles: Role[] }) {
   const rows = useRef<(HTMLAnchorElement | null)[]>([]);
   const current = useRef<number | null>(null);
@@ -57,7 +53,6 @@ export function WorkList({ roles }: { roles: Role[] }) {
     const prev = current.current;
     const wasExpanded = expanded.current;
 
-    // Coming in from outside the list: start from this row's own circle.
     if (!wasExpanded && prev !== i) {
       const c = circleBox(i);
       top.jump(c.t);

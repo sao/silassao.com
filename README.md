@@ -20,4 +20,4 @@ Before that, I led the design teams responsible for APM, infrastructure, traces,
 - [X](https://x.com/silassao)
 - [LinkedIn](https://www.linkedin.com/in/silassao/)
 - [Instagram](https://www.instagram.com/silassao/)
-- [Substack](http://userinference.substack.com/)
+- [Substack](https://userinference.substack.com/)

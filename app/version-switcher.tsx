@@ -13,13 +13,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { latest, versionPath, versions } from "./versions";
 
-// Opening is unhurried; closing gets out of the way faster.
 const openSpring: Transition = { type: "spring", duration: 0.45, bounce: 0 };
 const closeSpring: Transition = { type: "spring", duration: 0.28, bounce: 0 };
 
-// The results grow open as their lines fade in top to bottom. On close the
-// same thing runs backwards: the results collapse while their lines fade out
-// bottom to top, so the query line glides down as each one goes.
 const results: Variants = {
   hidden: {
     height: 0,
@@ -39,18 +35,8 @@ const row: Variants = {
   shown: { opacity: 1, y: 0, transition: { duration: 0.28, ease: "easeOut" } },
 };
 
-// open: panel out. closing: results collapsing, panel still full width.
-// shrinking: panel narrowing back to the query pill. closed: the pill, which
-// types between the version and the query as hover comes and goes.
 type Phase = "closed" | "open" | "closing" | "shrinking";
 
-// A small black pill in the bottom-right corner showing the current version.
-// Hovering "types" it into a query, `SELECT * FROM versions;`: a caret
-// backspaces the version and types the query out. Clicking "runs"
-// it: the pill grows upward into a panel, the query rises to the top like a
-// submitted command, and the versions come back underneath as its result.
-// Closing plays the same steps backwards, then the query is "deleted" and the
-// version retyped in its place.
 export function VersionSwitcher({ current }: { current: string }) {
   const [phase, setPhase] = useState<Phase>("closed");
   const open = phase === "open";
@@ -64,8 +50,6 @@ export function VersionSwitcher({ current }: { current: string }) {
 
   const close = () => setPhase((p) => (p === "open" ? "closing" : p));
 
-  // Touch has no hover, so a tap plays the whole thing at once: type the
-  // query quickly, then "run" it. Tapping again while it types skips ahead.
   const [tapping, setTapping] = useState(false);
   const pointerType = useRef("");
   const openMenu = () => {
@@ -90,7 +74,6 @@ export function VersionSwitcher({ current }: { current: string }) {
     return () => clearTimeout(t);
   }, [phase]);
 
-  // Close on a click outside.
   useEffect(() => {
     if (!open) return;
     function onDown(e: PointerEvent) {
@@ -100,7 +83,6 @@ export function VersionSwitcher({ current }: { current: string }) {
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  // Focus the current version when the menu opens.
   useEffect(() => {
     if (!open) return;
     const i = Math.max(
@@ -179,9 +161,6 @@ export function VersionSwitcher({ current }: { current: string }) {
               {typing ? (
                 <Retype
                   to={`v${current}`}
-                  // Mounted while shrinking: starts on the query. Mounted
-                  // closed (page load): starts on the version, unless the
-                  // pill is already hovered or focused.
                   startOnQuery={phase === "shrinking" || hovered || focused}
                   run={phase === "closed"}
                   forward={!hovered && !focused && !tapping}
@@ -272,7 +251,6 @@ export function VersionSwitcher({ current }: { current: string }) {
   );
 }
 
-// The query with its syntax colors. Keywords inherit the bright text color.
 const QUERY = [
   { text: "SELECT ", className: undefined },
   { text: "*", className: "text-muted" },
@@ -284,35 +262,25 @@ const QUERY_CHARS = QUERY.flatMap((part) =>
   part.text.split("").map((ch) => ({ ch, className: part.className })),
 );
 
-// Typing toward the query (hover, tap) is the slower, deliberate direction.
-const OPEN_CARET_MS = 450; // caret blinks before deleting the version
-const OPEN_ERASE_MS = 70; // per character, backspacing the version
-const OPEN_PAUSE_MS = 120; // empty line before typing the query
-const OPEN_TYPE_MS = 30; // per character, typing the query
+const OPEN_CARET_MS = 450;
+const OPEN_ERASE_MS = 70;
+const OPEN_PAUSE_MS = 120;
+const OPEN_TYPE_MS = 30;
 
-// Typing back to the version (close, hover out) is quicker.
-const CLOSE_CARET_MS = 200; // caret blinks before deleting the query
-const CLOSE_ERASE_MS = 22; // per character, backspacing the query
-const CLOSE_PAUSE_MS = 80; // empty line before typing the version
-const CLOSE_TYPE_MS = 35; // per character, typing the version
+const CLOSE_CARET_MS = 200;
+const CLOSE_ERASE_MS = 22;
+const CLOSE_PAUSE_MS = 80;
+const CLOSE_TYPE_MS = 35;
 
-const HOLD_MS = 500; // caret blinks after typing, then goes away
-const RESUME_MS = 200; // caret blinks when interrupted, before changing course
+const HOLD_MS = 500;
+const RESUME_MS = 200;
 
-// A tap types the query at opening speed, with a shorter lead-in, then runs it.
 const TAP_CARET_MS = 100;
-const TAP_ENTER_MS = 120; // solid caret, as if Enter was pressed
+const TAP_ENTER_MS = 120;
 
-// The pill's label, typed like a terminal. Going forward (not hovered), a
-// block caret backspaces the query and types `to`; going backward (hovered or
-// focused), it backspaces `to` and types the query. Flipping direction
-// mid-way pauses where it is and heads the other way from there.
-//
-// Before `run` (while the panel is still narrowing), the caret's cell is
-// reserved but invisible, so the pill stops one character short and the caret
-// appears exactly where the text stopped. Characters are shown and hidden
-// directly in the DOM rather than through React state, so the pill's width
-// follows the text without a layout animation per keystroke.
+// Before `run` (while the panel is still narrowing), the caret cell is
+// reserved via `invisible` so width lands 1ch short. Characters toggle directly
+// in the DOM rather than React state to avoid a layout animation per keystroke.
 function Retype({
   to,
   startOnQuery,
@@ -334,7 +302,6 @@ function Retype({
   const total = QUERY_CHARS.length + to.length;
   // Read once: the starting text and caret must not change on re-render.
   const [onQueryAtMount] = useState(startOnQuery);
-  // Keystrokes in: 0 is the full query, `total` is the full version.
   const pos = useRef(onQueryAtMount ? 0 : total);
   const queryTyped = useRef(onQueryTyped);
   useEffect(() => {

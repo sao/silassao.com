@@ -1,26 +1,32 @@
 import Image from "next/image";
 import { WaterBackground } from "./water-background";
 import { CompanyLogo } from "../../company-logo";
-import { bio, site, socials, work, type Paragraph } from "../../content";
+
+type Role = {
+  company: string;
+  title: string;
+  years: string;
+  href: string;
+};
+
+const work: Role[] = [
+  { company: "Supabase", title: "Head of Design", years: "Currently", href: "https://supabase.com" },
+  { company: "IBM", title: "Design Director, Data and AI", years: "2025 – 2026", href: "https://ibm.com" },
+  { company: "DataStax", title: "Head of Product Experience", years: "2020 – 2025", href: "https://datastax.com" },
+  { company: "New Relic", title: "Director of Product Design", years: "2019 – 2020", href: "https://newrelic.com" },
+  { company: "Moovel", title: "Director of Product Design", years: "2018 – 2019", href: "https://moovelus.com" },
+  { company: "Cloudability", title: "Lead Product Designer", years: "2017 – 2018", href: "https://cloudability.com" },
+];
+
+const socials = [
+  { label: "X", href: "https://x.com/silassao" },
+  { label: "LinkedIn", href: "https://www.linkedin.com/in/silassao/" },
+  { label: "Instagram", href: "https://www.instagram.com/silassao/" },
+  { label: "Substack", href: "https://userinference.substack.com/" },
+];
 
 const link =
   "text-bright underline decoration-stroke-strong underline-offset-4 transition-colors hover:decoration-bright";
-
-function Prose({ paragraph }: { paragraph: Paragraph }) {
-  return (
-    <p>
-      {paragraph.map((s, i) =>
-        typeof s === "string" ? (
-          s
-        ) : (
-          <a key={i} href={s.href} target="_blank" className={link}>
-            {s.text}
-          </a>
-        ),
-      )}
-    </p>
-  );
-}
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-4 text-sm text-faint">{children}</h2>;
@@ -28,18 +34,31 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 export function V2Home() {
   return (
-    <div data-version="2" className="min-h-screen bg-[#080808] text-content">
+    <div data-surface="dark" className="min-h-screen bg-[#080808] text-content">
       <WaterBackground />
       <main className="relative max-w-[528px] p-6 sm:max-w-[576px] sm:p-12 md:max-w-[608px] md:p-16">
         <Image src="/logo.svg" alt="Silas Sao" width={120} height={40} className="mb-10 h-10 w-auto" />
 
         <div className="mb-10 space-y-4 text-base leading-relaxed text-content">
           <h1 className="text-base text-content">
-            Hi, I&apos;m <span className="font-semibold text-bright">{site.name}</span> 👋
+            Hi, I&apos;m <span className="font-semibold text-bright">Silas Sao</span> 👋
           </h1>
-          {bio.map((p, i) => (
-            <Prose key={i} paragraph={p} />
-          ))}
+          <p>
+            Today, I&apos;m head of design at{" "}
+            <a href="https://supabase.com" target="_blank" className={link}>Supabase</a>.
+          </p>
+          <p>
+            Previously, I built and led design, content, and growth teams at{" "}
+            <a href="https://datastax.com" target="_blank" className={link}>DataStax</a>. After 5
+            years, I helped lead the company through an acquisition by{" "}
+            <a href="https://ibm.com" target="_blank" className={link}>IBM</a>. At IBM, I was a
+            design director for data and AI, working on agentic experiences and design systems.
+          </p>
+          <p>
+            Before that, I led the design teams responsible for APM, infrastructure, traces, and
+            logs at{" "}
+            <a href="https://newrelic.com" target="_blank" className={link}>New Relic</a>.
+          </p>
         </div>
 
         <div className="mb-16 flex flex-wrap gap-x-5 gap-y-2 text-sm">
@@ -70,7 +89,7 @@ export function V2Home() {
           </ul>
         </section>
 
-        <footer className="text-xs text-faint">© {site.name} {new Date().getFullYear()}</footer>
+        <footer className="text-xs text-faint">© Silas Sao {new Date().getFullYear()}</footer>
       </main>
     </div>
   );
